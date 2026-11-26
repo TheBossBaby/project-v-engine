@@ -21,7 +21,9 @@
 #
 # Source assets:
 #   - Cubemap: a folder holding six faces named px, nx, py, ny, pz, nz
-#     (same extension) cooks to one <folder>.ktx2.
+#     (same extension) cooks to one <folder>.ktx2, next to where the
+#     folder is in OUTPUT_DIR. Other images in that folder (e.g. a
+#     cross-layout preview) are skipped.
 #   - 2D texture: any other .png, .jpg/.jpeg or .exr. Files named
 #     *_preview.* are skipped (thumbnails that ship with texture packs).
 #   - Colour space comes from the file name: *_albedo, *_basecolor,
@@ -200,7 +202,7 @@ function(pv_cook_textures)
 
     set(CUBE_FACES px nx py ny pz nz)   # the face order ktx create expects
     set(CUBEMAP_DIRS "")
-    set(TEXTURE_SOURCES "")
+    set(OTHER_IMAGES "")
     foreach(IMAGE ${SOURCE_IMAGES})
         get_filename_component(IMAGE_NAME ${IMAGE} NAME_WE)
         string(TOLOWER ${IMAGE_NAME} IMAGE_NAME)
@@ -208,10 +210,20 @@ function(pv_cook_textures)
             get_filename_component(IMAGE_DIR ${IMAGE} DIRECTORY)
             list(APPEND CUBEMAP_DIRS ${IMAGE_DIR})
         elseif(NOT IMAGE_NAME MATCHES "_preview$")
-            list(APPEND TEXTURE_SOURCES ${IMAGE})
+            list(APPEND OTHER_IMAGES ${IMAGE})
         endif()
     endforeach()
     list(REMOVE_DUPLICATES CUBEMAP_DIRS)
+
+    # A cubemap folder holds one cubemap. Other images in it, such as a
+    # cross-layout preview of the faces, are not cooked.
+    set(TEXTURE_SOURCES "")
+    foreach(IMAGE ${OTHER_IMAGES})
+        get_filename_component(IMAGE_DIR ${IMAGE} DIRECTORY)
+        if(NOT IMAGE_DIR IN_LIST CUBEMAP_DIRS)
+            list(APPEND TEXTURE_SOURCES ${IMAGE})
+        endif()
+    endforeach()
 
     set(COOKED_TEXTURES "")
 
