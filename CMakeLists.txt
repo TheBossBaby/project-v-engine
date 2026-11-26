@@ -51,10 +51,16 @@ add_library(stb::stb ALIAS stb)
 
 # === KTX-Software (.ktx2 textures) ===
 # Fetched at configure time and pinned to a release tag. Provides libktx
-# (static, for loading .ktx2 at runtime) and the `ktx` CLI (target
-# `ktxtools`), which cmake/CookTextures.cmake runs at build time to cook
-# source images into .ktx2. KTX-Software itself needs CMake 3.22 or newer.
+# (static; the read-only `ktx_read` is what KtxTextureLoader links) and
+# the `ktx` CLI (target `ktxtools`), which cmake/CookTextures.cmake runs
+# at build time to cook source images into .ktx2. KTX-Software itself
+# needs CMake 3.22 or newer.
 include(FetchContent)
+
+# libktx requires C11 of the targets that link it (compile feature
+# c_std_11), so C has to be enabled here, where projectv_engine links
+# ktx_read. Without it CMake stops with "No known features for C compiler".
+enable_language(C)
 
 FetchContent_Declare(ktx
     GIT_REPOSITORY https://github.com/KhronosGroup/KTX-Software.git
@@ -97,7 +103,8 @@ function(projectv_add_ktx)
     set(ENV{GIT_LFS_SKIP_SMUDGE} "${lfs_skip_smudge}")
 
     # KTX_FEATURE_TOOLS also adds toktx, ktxsc, ktxinfo, etc. Build only
-    # the KTX targets something depends on (ktxtools for cooking).
+    # the KTX targets something depends on (ktxtools for cooking,
+    # ktx_read for KtxTextureLoader).
     set_property(DIRECTORY ${ktx_SOURCE_DIR} PROPERTY EXCLUDE_FROM_ALL TRUE)
 endfunction()
 projectv_add_ktx()
@@ -129,6 +136,7 @@ target_sources(projectv_engine
         include/projectV/engine/resource/textureManager.hpp
         include/projectV/engine/resource/shaderManager.hpp
         include/projectV/engine/resource/fileShaderLoader.hpp
+        include/projectV/engine/resource/ktxTextureLoader.hpp
         
         include/projectV/engine/graph/scene/ecs/world.hpp
 
@@ -148,6 +156,7 @@ target_sources(projectv_engine
         src/engine/textureManager.cpp
         src/engine/shaderManager.cpp
         src/engine/fileShaderLoader.cpp
+        src/engine/ktxTextureLoader.cpp
 
         src/engine/world.cpp  
 )
@@ -188,6 +197,7 @@ target_link_libraries(projectv_engine
     PRIVATE
         assimp             # mesh loading is engine‑internal
         stb::stb           # texture loading is engine‑internal
+        ktx_read           # KTX2 loading (read-only libktx), engine‑internal
 )
 
 set_target_properties(projectv_engine PROPERTIES LINKER_LANGUAGE CXX)
