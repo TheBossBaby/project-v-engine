@@ -181,10 +181,22 @@ endif()
 
 message(STATUS "Asset root: ${PROJECTV_ASSET_ROOT}")
 
-# PUBLIC because assets.hpp is a public header that uses the definition.
+# Directory that contains the cooked assets (.ktx2 textures written by
+# pv_cook_textures(), see cmake/CookTextures.cmake). It is in the build tree
+# and mirrors the layout of PROJECTV_ASSET_ROOT; texture paths in a LevelDesc
+# are relative to it. Passed to the code as the COOKEDASSETROOTLOCATION
+# compile definition. A project that cooks textures should use it as
+# pv_cook_textures(... OUTPUT_DIR ${PROJECTV_COOKED_ASSET_ROOT}).
+set(PROJECTV_COOKED_ASSET_ROOT "${CMAKE_BINARY_DIR}/assets"
+    CACHE PATH "Directory that contains the cooked (.ktx2) assets")
+
+message(STATUS "Cooked asset root: ${PROJECTV_COOKED_ASSET_ROOT}")
+
+# PUBLIC because assets.hpp is a public header that uses the definitions.
 target_compile_definitions(projectv_engine
     PUBLIC
         ASSETROOTLOCATION="${PROJECTV_ASSET_ROOT}"
+        COOKEDASSETROOTLOCATION="${PROJECTV_COOKED_ASSET_ROOT}"
 )
 
 # Link core + third‑party libs
