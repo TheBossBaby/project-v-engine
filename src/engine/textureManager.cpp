@@ -1,7 +1,9 @@
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <projectV/engine/logging/log.hpp>
 
@@ -58,5 +60,26 @@ namespace projectv::engine
         }
 
         return &textureList[handle.index];
+    }
+
+    void TextureManager::releasePixelData(core::TextureHandle handle)
+    {
+        if (!handle.isValid() || handle.index >= textureList.size())
+        {
+            LogError("TextureManager::releasePixelData, invalid or out-of-bound texture handle.");
+            return;
+        }
+
+        std::vector<std::uint8_t>& data = textureList[handle.index].data;
+        if (data.empty()) return;
+
+        const std::size_t releasedBytes = data.size();
+
+        // Swap with an empty vector: clear() keeps the capacity, and
+        // shrink_to_fit() is only a request, so neither is sure to free it.
+        std::vector<std::uint8_t>().swap(data);
+
+        LogInfo(std::format("TextureManager::releasePixelData, released {:.1f} MB of pixel data of texture {}.",
+            static_cast<double>(releasedBytes) / (1024.0 * 1024.0), handle.index));
     }
 }

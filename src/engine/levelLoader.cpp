@@ -230,6 +230,11 @@ namespace projectv::engine
             }
 
             cpuGpuTextureMap.emplace(texHandle.index, gpuTexHandle);
+
+            // uploadTexture() has copied the pixels to the GPU before returning, and
+            // later spawns reuse gpuTexHandle via cpuGpuTextureMap, so the CPU copy
+            // is no longer needed.
+            textureManager.releasePixelData(texHandle);
         }
         else
         {
