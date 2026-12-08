@@ -20,7 +20,9 @@ namespace projectv::engine
      * calls with the same path return the same handle.
      *
      * The manager is API-agnostic: it holds CPU-side pixel data only and does
-     * not know about GPU objects or rendering backends.
+     * not know about GPU objects or rendering backends. Once a texture has
+     * been uploaded, call releasePixelData() so its pixels do not stay in
+     * CPU memory for the rest of the program.
      *
      * Note:
      * - The cache key is currently the file path only. TextureLoadParams flags
@@ -71,11 +73,29 @@ namespace projectv::engine
          * Validates the given TextureHandle and returns a pointer to the
          * corresponding Texture stored internally.
          *
+         * After releasePixelData() the Texture is still returned, but its
+         * data is empty; only its desc is left.
+         *
          * @param handle TextureHandle previously returned by load().
          * @return Pointer to the Texture if the handle is valid and in range,
          *         or nullptr if the handle is invalid or out of bounds.
          */
         const core::Texture* get(core::TextureHandle handle) const;
+
+        /**
+         * @brief Frees the CPU pixel data of a loaded texture.
+         *
+         * Call this once the texture has been uploaded to the GPU and the CPU
+         * copy is no longer needed. Texture::data is emptied and its memory
+         * returned; the handle, the Texture::desc and the cache entry stay, so
+         * a later load() of the same path still returns this handle. It does
+         * not reload the pixels, so upload the texture before releasing it.
+         * Calling it again on the same handle does nothing.
+         *
+         * @param handle TextureHandle previously returned by load(). An
+         *               invalid or out-of-range handle is logged and ignored.
+         */
+        void releasePixelData(core::TextureHandle handle);
 
     private:
         /// Underlying loader used to import textures from disk.

@@ -4,8 +4,11 @@
 #include <string>
 #include <unordered_map>
 
+#include <projectV/core/textureHandle.hpp>
+
 #include <projectV/core/graphicsPipelineHandle.hpp>
 #include <projectV/core/gpu/gpuMeshHandle.hpp>
+#include <projectV/core/gpu/gpuTextureHandle.hpp>
 
 namespace projectv::core
 {
@@ -21,6 +24,7 @@ namespace projectv::core
 namespace projectv::engine
 {
     class ShaderManager;
+    class TextureManager;
     class MeshManager;
     class World;
 
@@ -45,10 +49,11 @@ namespace projectv::engine
          * @param inWorld         World that receives the spawned entities.
          * @param inMeshManager   Loads and owns the CPU meshes.
          * @param inShaderManager Loads and owns the shaders.
+         * @param inTextureManager Load and owns the CPU textures.
          *
          * The three references are borrowed and must outlive the loader.
          */
-        LevelLoader(World &inWorld, MeshManager &inMeshManager, ShaderManager &inShaderManager);
+        LevelLoader(World &inWorld, MeshManager &inMeshManager, ShaderManager &inShaderManager, TextureManager &inTextureManager);
 
         /**
          * @brief Loads a level into the world.
@@ -77,16 +82,22 @@ namespace projectv::engine
 
         void spawnSkybox(const projectv::core::EntityDesc& entityDesc, const projectv::core::SkyboxDesc& skyboxDesc, projectv::core::IRenderer& inOutRenderer);
 
+        core::TextureHandle loadTexture(core::TextureHandle& outTextureHandle, const std::string &inRelativePath);
+
         World& world;
 
         MeshManager& meshManager;
 
         ShaderManager& shaderManager;
 
+        TextureManager& textureManager;
+
         /// Pipelines created so far, by PipelineDesc::name.
         std::unordered_map<std::string, projectv::core::GraphicsPipelineHandle> graphicsPipelineCache;
 
         /// GPU meshes uploaded so far, by CPU mesh handle index.
         std::unordered_map<std::uint32_t, projectv::core::gpu::GpuMeshHandle> cpuGpuMeshMap;
+
+        std::unordered_map<std::uint32_t, projectv::core::gpu::GpuTextureHandle> cpuGpuTextureMap;
     };
 }

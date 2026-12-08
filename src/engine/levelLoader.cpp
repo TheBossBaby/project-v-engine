@@ -11,6 +11,7 @@
 #include <projectV/engine/graph/scene/ecs/world.hpp>
 #include <projectV/engine/logging/log.hpp>
 #include <projectV/engine/resource/shaderManager.hpp>
+#include <projectV/engine/resource/textureManager.hpp>
 #include <projectV/engine/resource/meshManager.hpp>
 
 #include <projectV/engine/resource/levelLoader.hpp>
@@ -32,12 +33,30 @@ namespace projectv::engine
         {
             return ResolveAssetPath(std::filesystem::path(ASSETROOT), std::filesystem::path(inRelativePath)).generic_string();
         }
+
+        /// Resolves a cooked asset path (a .ktx2 texture) against COOKEDASSETROOT; throws std::invalid_argument if it is not allowed.
+        std::string resolveCookedAsset(const std::string& inRelativePath)
+        {
+            return ResolveAssetPath(std::filesystem::path(COOKEDASSETROOT), std::filesystem::path(inRelativePath)).generic_string();
+        }
     }
 
-    LevelLoader::LevelLoader(World &inWorld, MeshManager &inMeshManager, ShaderManager &inShaderManager)
-    : world(inWorld), meshManager(inMeshManager), shaderManager(inShaderManager)
+    LevelLoader::LevelLoader(World &inWorld, MeshManager &inMeshManager, ShaderManager &inShaderManager, TextureManager &inTextureManager)
+    : world(inWorld), meshManager(inMeshManager), shaderManager(inShaderManager), textureManager(inTextureManager)
     {
 
+    }
+
+    core::TextureHandle LevelLoader::loadTexture(core::TextureHandle& outTextureHandle, const std::string &inRelativePath)
+    {
+        outTextureHandle = textureManager.load(
+            core::TextureLoadParams
+            {
+                resolveCookedAsset(inRelativePath)
+            }
+        );
+        
+        return outTextureHandle;
     }
 
     void LevelLoader::load(projectv::core::IRenderer& inOutRenderer, const projectv::core::LevelDesc& inLevelDescription)
@@ -179,8 +198,52 @@ namespace projectv::engine
         world.addComponent<projectv::core::GraphicsPipelineHandle>(entity, pipelineEntry->second);
     }
 
-    void LevelLoader::spawnSkybox(const projectv::core::EntityDesc &entityDesc, const projectv::core::SkyboxDesc &, projectv::core::IRenderer &)
+    void LevelLoader::spawnSkybox(const projectv::core::EntityDesc &entityDesc, const projectv::core::SkyboxDesc &skyboxDesc, projectv::core::IRenderer &inOutRenderer)
     {
-        LogWarn("LevelLoader::spawnSkybox, skybox '" + entityDesc.name + "' skipped, not implemented yet");
+        auto pipelineEntry = graphicsPipelineCache.find(skyboxDesc.pipelineName);
+        if(pipelineEntry == graphicsPipelineCache.end())
+        {
+            LogError("LevelLoader::spawnSkybox, entity '" + entityDesc.name + "' uses unknown pipeline '" + skyboxDesc.pipelineName + "', skipping it");
+            return;
+        }
+
+        projectv::core::TextureHandle texHandle;
+
+        if(!loadTexture(texHandle, skyboxDesc.cubemapPath).isValid())
+        {
+            LogError("LevelLoader::spawnSkybox, Texture of entity '" + entityDesc.name + "' is invalid, skipping it");
+            return;
+        }
+
+        projectv::core::gpu::GpuTextureHandle gpuTexHandle;
+
+        auto gpuTextureEntry = cpuGpuTextureMap.find(texHandle.index);
+        if(gpuTextureEntry == cpuGpuTextureMap.end())
+        {
+            LogInfo("LevelLoader::spawnSkybox, CPU Texture of entity '" + entityDesc.name + "' is not on the GPU yet, uploading it");
+            gpuTexHandle = inOutRenderer.uploadTexture(*textureManager.get(texHandle));
+
+            if(!gpuTexHandle.isValid())
+            {
+                LogError("LevelLoader::spawnSkybox, uploading the Texture of entity '" + entityDesc.name + "' failed, skipping it");
+                return;
+            }
+
+            cpuGpuTextureMap.emplace(texHandle.index, gpuTexHandle);
+
+            // uploadTexture() has copied the pixels to the GPU before returning, and
+            // later spawns reuse gpuTexHandle via cpuGpuTextureMap, so the CPU copy
+            // is no longer needed.
+            textureManager.releasePixelData(texHandle);
+        }
+        else
+        {
+            LogTrace("LevelLoader::spawnStaticMesh, CPU mesh is already on the GPU, reusing the GpuMesh handle");
+            gpuTexHandle = gpuTextureEntry->second;
+        }
+
+        auto entity = world.createEntity();
+        world.addComponent<projectv::core::gpu::GpuTextureHandle>(entity, gpuTexHandle);
+        world.addComponent<projectv::core::GraphicsPipelineHandle>(entity, pipelineEntry->second);
     }
 }

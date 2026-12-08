@@ -83,6 +83,9 @@ namespace projectv::engine
             texture.data.resize(byteCount);
             std::memcpy(texture.data.data(), pixels.get(), byteCount);
 
+            // One mip level with one layer, starting at offset 0.
+            texture.desc.layerSizes[0] = byteCount;
+
             LogInfo(std::format("StbTextureLoader: loaded '{}' ({}x{}, {} channel(s) in file, stored as {}).",
                 path, width, height, channelsInFile,
                 std::is_floating_point_v<Channel> ? "RGBA32 float" : "RGBA8"));
